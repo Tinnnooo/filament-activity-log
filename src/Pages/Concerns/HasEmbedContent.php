@@ -7,7 +7,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Support\View\Components\BadgeComponent;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\View\ComponentAttributeBag;
+use Filament\Support\View\ComponentAttributeBag as FilamentComponentAttributeBag;
 use Noin\FilamentActivityLog\Loggers\Logger;
 use Noin\FilamentActivityLog\Services\Helper;
 use Noin\FilamentActivityLog\Services\TableHelper;
@@ -41,15 +41,15 @@ trait HasEmbedContent
                 ?>
 
                 <?php if ($date !== $prevDate) { ?>
-                    <div <?= (new ComponentAttributeBag)
-                    ->class([
-                        'px-4 py-2 w-54 mx-auto text-center',
-                        'shadow-md rounded-full',
-                        'bg-white text-gray-600 text-sm font-medium',
-                        'dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300',
-                        'sticky top-20 z-10',
-                        'border border-gray-200 dark:ring-gray-700',
-                    ])->toHtml() ?>>
+                    <div <?= (new FilamentComponentAttributeBag)
+                                ->class([
+                                    'px-4 py-2 w-54 mx-auto text-center',
+                                    'shadow-md rounded-full',
+                                    'bg-white text-gray-600 text-sm font-medium',
+                                    'dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300',
+                                    'sticky top-20 z-10',
+                                    'border border-gray-200 dark:ring-gray-700',
+                                ])->toHtml() ?>>
                         <?= $date ?>
                     </div>
                     <?php
@@ -94,7 +94,7 @@ trait HasEmbedContent
             }
         }
 
-        $itemAttributes = (new ComponentAttributeBag)
+        $itemAttributes = (new FilamentComponentAttributeBag)
             ->class([
                 'p-2 bg-white rounded-xl shadow group',
                 'dark:border-gray-600 dark:bg-gray-900',
@@ -114,18 +114,18 @@ trait HasEmbedContent
 
             // Changes state
             $changes = $this->isLazy ? collect() : collect($record->getChangesAttribute());
-        $attributes = (array) ($changes['attributes'] ?? []);
-        $old = (array) ($changes['old'] ?? []);
-        $hasChanges = $this->isLazy ? true : ! empty($attributes);
-        $hasOld = ! empty($old);
+            $attributes = (array) ($changes['attributes'] ?? []);
+            $old = (array) ($changes['old'] ?? []);
+            $hasChanges = $this->isLazy ? true : ! empty($attributes);
+            $hasOld = ! empty($old);
 
-        // Inline state
-        $isInlineSingle = $this->isLazy ? false : count($attributes) === 1;
-        $inlineField = $hasOld && $isInlineSingle ? Helper::resolveInlineField($logger, $attributes, $old) : null;
+            // Inline state
+            $isInlineSingle = $this->isLazy ? false : count($attributes) === 1;
+            $inlineField = $hasOld && $isInlineSingle ? Helper::resolveInlineField($logger, $attributes, $old) : null;
 
-        // Description state
-        $shouldShowDescription = $logger->shouldShowDescription($record);
-        ?>
+            // Description state
+            $shouldShowDescription = $logger->shouldShowDescription($record);
+            ?>
 
             <?= $this->getHeaderHtml(
                 hasChanges: $hasChanges,
@@ -185,7 +185,7 @@ trait HasEmbedContent
         ob_start(); ?>
         <!-- Header -->
         <div
-            <?= (new ComponentAttributeBag)
+            <?= (new FilamentComponentAttributeBag)
                 ->class([
                     'flex justify-between items-center flex-wrap gap-2',
                     'cursor-pointer' => $hasChanges && $this->isCollapsible,
@@ -203,7 +203,7 @@ trait HasEmbedContent
                     ) ?>
                 <?php } elseif ($this->withNullCauser) { ?>
                     <?= generate_icon_html(
-                        attributes: (new ComponentAttributeBag)
+                        attributes: (new FilamentComponentAttributeBag)
                             ->class([
                                 'fi-avatar',
                                 'fi-circular',
@@ -216,7 +216,7 @@ trait HasEmbedContent
                         icon: Heroicon::UserCircle,
                         size: IconSize::TwoExtraLarge
                     )
-                    ->toHtml();
+                        ->toHtml();
                     ?>
                 <?php } ?>
 
@@ -256,7 +256,7 @@ trait HasEmbedContent
                 <?php if ($hasChanges && $this->isCollapsible) { ?>
                     <?= generate_icon_html(
                         icon: Heroicon::ChevronUp,
-                        attributes: (new ComponentAttributeBag)
+                        attributes: (new FilamentComponentAttributeBag)
                             ->class([
                                 'w-6 h-6 text-gray-500 transition dark:text-gray-400',
                             ])
@@ -264,7 +264,7 @@ trait HasEmbedContent
                                 'x-bind:class' => "{ '-rotate-180': !isCollapsed }",
                             ])
                     )
-                    ->toHtml() ?>
+                        ->toHtml() ?>
                 <?php } ?>
             </div>
         </div>
@@ -305,7 +305,7 @@ trait HasEmbedContent
         ob_start(); ?>
         <div class="flex gap-2">
             <span
-                <?= (new ComponentAttributeBag)
+                <?= (new FilamentComponentAttributeBag)
                     ->class([
                         'py-2 px-4 rounded-full text-xs',
                         'flex items-center',
@@ -323,7 +323,7 @@ trait HasEmbedContent
                     href="<?= $relationManagerRoute ?>"
                     <?php } ?>
 
-                    <?= (new ComponentAttributeBag)
+                    <?= (new FilamentComponentAttributeBag)
                         ->class([
                             'flex items-center gap-1 p-2 rounded-lg',
                             'text-xs text-gray-700 bg-gray-100 font-medium',
@@ -345,7 +345,7 @@ trait HasEmbedContent
                     href="<?= $subjectRoute ?>"
                     <?php } ?>
 
-                    <?= (new ComponentAttributeBag)
+                    <?= (new FilamentComponentAttributeBag)
                         ->class([
                             'flex items-center gap-1 p-2 rounded-lg',
                             'text-xs text-gray-700 bg-gray-100 font-medium',
@@ -373,7 +373,7 @@ trait HasEmbedContent
             src="<?= $src ?>"
             alt="<?= $alt ?>"
             loading="lazy"
-            <?= (new ComponentAttributeBag)
+            <?= (new FilamentComponentAttributeBag)
                 ->class([
                     'fi-avatar',
                     'fi-circular',
@@ -388,9 +388,9 @@ trait HasEmbedContent
         ob_start(); ?>
         <?php if ($shouldShowDescription) { ?>
             <div
-                <?= (new ComponentAttributeBag)
+                <?= (new FilamentComponentAttributeBag)
                     ->class([
-                        'bg-gray-100 px-2 py-1 rounded-lg text-sm dark:bg-gray-800 dark:text-gray-300 mt-2',
+                        'bg-gray-100 px-2 py-1 rounded-lg text-sm text-gray-600 dark:bg-gray-800 dark:text-gray-300 mt-2',
                     ])
                     ->toHtml() ?>>
                 <?= $record->description ?>
@@ -423,7 +423,7 @@ trait HasEmbedContent
     public function loadAllLazyRecordContent(): void
     {
         $keys = collect($this->records)
-            ->map(fn ($record) => $record->getKey());
+            ->map(fn($record) => $record->getKey());
 
         $records = Activity::query()
             ->with('causer', 'subject')
@@ -486,7 +486,7 @@ trait HasEmbedContent
 
         ob_start(); ?>
         <div
-            <?= (new ComponentAttributeBag)
+            <?= (new FilamentComponentAttributeBag)
                 ->class([
                     'mt-2 rounded-lg border border-dashed border-gray-300 p-3 text-sm text-gray-500',
                     'dark:border-gray-700 dark:text-gray-300',
