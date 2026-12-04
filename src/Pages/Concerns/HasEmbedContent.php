@@ -4,10 +4,10 @@ namespace Noin\FilamentActivityLog\Pages\Concerns;
 
 use Filament\Support\Enums\IconSize;
 use Filament\Support\Icons\Heroicon;
+use Filament\Support\View\ComponentAttributeBag as FilamentComponentAttributeBag;
 use Filament\Support\View\Components\BadgeComponent;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
-use Filament\Support\View\ComponentAttributeBag as FilamentComponentAttributeBag;
 use Noin\FilamentActivityLog\Loggers\Logger;
 use Noin\FilamentActivityLog\Services\Helper;
 use Noin\FilamentActivityLog\Services\TableHelper;
@@ -42,14 +42,14 @@ trait HasEmbedContent
 
                 <?php if ($date !== $prevDate) { ?>
                     <div <?= (new FilamentComponentAttributeBag)
-                                ->class([
-                                    'px-4 py-2 w-54 mx-auto text-center',
-                                    'shadow-md rounded-full',
-                                    'bg-white text-gray-600 text-sm font-medium',
-                                    'dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300',
-                                    'sticky top-20 z-10',
-                                    'border border-gray-200 dark:ring-gray-700',
-                                ])->toHtml() ?>>
+                    ->class([
+                        'px-4 py-2 w-54 mx-auto text-center',
+                        'shadow-md rounded-full',
+                        'bg-white text-gray-600 text-sm font-medium',
+                        'dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300',
+                        'sticky top-20 z-10',
+                        'border border-gray-200 dark:ring-gray-700',
+                    ])->toHtml() ?>>
                         <?= $date ?>
                     </div>
                     <?php
@@ -79,7 +79,6 @@ trait HasEmbedContent
         <?php
         $isCollapsed = $this->isCollapsible && $this->isCollapsed ? 'true' : 'false';
         $recordKey = $this->getRecordKey($record);
-        $hasLazyContentLoaded = $this->isRecordLazyContentLoaded($recordKey) ? 'true' : 'false';
 
         $relationManagerMeta = $this->lazyLoadedRecordRelationManager[$recordKey] ?? null;
         if ($this->isLazy && is_array($relationManagerMeta)) {
@@ -100,7 +99,7 @@ trait HasEmbedContent
                 'dark:border-gray-600 dark:bg-gray-900',
             ])
             ->merge([
-                'x-data' => "{ isCollapsed: $isCollapsed, hasLazyContentLoaded: $hasLazyContentLoaded, hasLazyContentRequested: $hasLazyContentLoaded, isLazyContentLoading: false }",
+                'x-data' => "{ isCollapsed: $isCollapsed, hasLazyContentLoaded: false, hasLazyContentRequested: false, isLazyContentLoading: false }",
                 '@collapse-all.window' => '() => { isCollapsed = true }',
                 '@expand-all.window' => '() => { isCollapsed = false }',
                 'wire:key' => "activity-log-record-{$recordKey}",
@@ -114,18 +113,18 @@ trait HasEmbedContent
 
             // Changes state
             $changes = $this->isLazy ? collect() : collect($record->getChangesAttribute());
-            $attributes = (array) ($changes['attributes'] ?? []);
-            $old = (array) ($changes['old'] ?? []);
-            $hasChanges = $this->isLazy ? true : ! empty($attributes);
-            $hasOld = ! empty($old);
+        $attributes = (array) ($changes['attributes'] ?? []);
+        $old = (array) ($changes['old'] ?? []);
+        $hasChanges = $this->isLazy ? true : ! empty($attributes);
+        $hasOld = ! empty($old);
 
-            // Inline state
-            $isInlineSingle = $this->isLazy ? false : count($attributes) === 1;
-            $inlineField = $hasOld && $isInlineSingle ? Helper::resolveInlineField($logger, $attributes, $old) : null;
+        // Inline state
+        $isInlineSingle = $this->isLazy ? false : count($attributes) === 1;
+        $inlineField = $hasOld && $isInlineSingle ? Helper::resolveInlineField($logger, $attributes, $old) : null;
 
-            // Description state
-            $shouldShowDescription = $logger->shouldShowDescription($record);
-            ?>
+        // Description state
+        $shouldShowDescription = $logger->shouldShowDescription($record);
+        ?>
 
             <?= $this->getHeaderHtml(
                 hasChanges: $hasChanges,
@@ -216,7 +215,7 @@ trait HasEmbedContent
                         icon: Heroicon::UserCircle,
                         size: IconSize::TwoExtraLarge
                     )
-                        ->toHtml();
+                    ->toHtml();
                     ?>
                 <?php } ?>
 
@@ -264,7 +263,7 @@ trait HasEmbedContent
                                 'x-bind:class' => "{ '-rotate-180': !isCollapsed }",
                             ])
                     )
-                        ->toHtml() ?>
+                    ->toHtml() ?>
                 <?php } ?>
             </div>
         </div>
@@ -407,11 +406,16 @@ trait HasEmbedContent
             return;
         }
 
-        $record = Activity::query()
+        $activityModel = config('activitylog.activity_model') ?? Activity::class;
+
+        $record = $activityModel::query()
             ->with('causer', 'subject')
             ->find($recordKey);
 
         if (! $record) {
+            $this->lazyLoadedRecordContent[$recordKey] = $this->getLazyContentFallbackHtml();
+            $this->lazyLoadedRecordState[$recordKey] = true;
+
             return;
         }
 
@@ -423,11 +427,14 @@ trait HasEmbedContent
     public function loadAllLazyRecordContent(): void
     {
         $keys = collect($this->records)
-            ->map(fn($record) => $record->getKey());
+            ->map(fn ($record) => $record->getKey());
 
-        $records = Activity::query()
+        $activityModel = config('activitylog.activity_model') ?? Activity::class;
+        $model = new $activityModel;
+
+        $records = $activityModel::query()
             ->with('causer', 'subject')
-            ->whereIn('id', $keys)
+            ->whereIn($model->getKeyName(), $keys)
             ->get();
 
         foreach ($records as $record) {
@@ -441,16 +448,14 @@ trait HasEmbedContent
 
     protected function buildLazyContent(Activity $record): string
     {
-        $fallbackHtml = '<div class="mt-2 rounded-lg border border-dashed border-gray-300 p-3 text-sm text-gray-500 dark:border-gray-700 dark:text-gray-300">No change details available.</div>';
-
-        $this->lazyLoadedRecordRelationManager[$record->id] = (array) (
+        $this->lazyLoadedRecordRelationManager[$record->getKey()] = (array) (
             data_get($record->properties, 'relation_manager') ?? []
         );
 
         $logger = $this->getLogger($record);
 
         if (! $logger) {
-            return $fallbackHtml;
+            return $this->getLazyContentFallbackHtml();
         }
 
         $changes = collect($record->getChangesAttribute());
@@ -459,7 +464,7 @@ trait HasEmbedContent
         $old = (array) ($changes['old'] ?? []);
 
         if (empty($attributes)) {
-            return $fallbackHtml;
+            return $this->getLazyContentFallbackHtml();
         }
 
         return TableHelper::getTableTemplateHtml(
@@ -481,7 +486,17 @@ trait HasEmbedContent
         $recordKey = $this->getRecordKey($record);
 
         if ($this->isRecordLazyContentLoaded($recordKey)) {
-            return $this->lazyLoadedRecordContent[$recordKey] ?? '';
+            ob_start(); ?>
+            <div
+                <?= (new FilamentComponentAttributeBag)
+                    ->merge([
+                        'x-show' => '!isCollapsed',
+                        'x-cloak' => '',
+                    ])
+                    ->toHtml() ?>>
+                <?= $this->lazyLoadedRecordContent[$recordKey] ?? '' ?>
+            </div>
+            <?php return ob_get_clean();
         }
 
         ob_start(); ?>
@@ -520,6 +535,11 @@ trait HasEmbedContent
             </span>
         </div>
 <?php return ob_get_clean();
+    }
+
+    protected function getLazyContentFallbackHtml(): string
+    {
+        return '<div class="mt-2 rounded-lg border border-dashed border-gray-300 p-3 text-sm text-gray-500 dark:border-gray-700 dark:text-gray-300">No change details available.</div>';
     }
 
     protected function getRecordKey(Model $record): string
